@@ -5866,7 +5866,10 @@ function releaseRemote() { Object.keys(remoteHeld).forEach(n => setHeld(n, false
 function sendHello() {
   if (!ctrlConn || !ctrlConn.open) return;
   const g = HUB_GAMES.find(x => x.id === runningGame);
-  ctrlConn.send({ t: 'hello', game: runningGame || 'hub', name: g ? g.name : 'GAME HUB', chat: runningGame === 'mutational' });
+  ctrlConn.send({
+    t: 'hello', game: runningGame || 'hub', name: g ? g.name : 'GAME HUB',
+    chat: runningGame === 'mutational', hub: hubOpen, sel: hubSel, games: HUB_GAMES.map(x => x.name),
+  });
 }
 function setPadStatus() {
   const on = !!(ctrlConn && ctrlConn.open);
@@ -5930,7 +5933,18 @@ function onRemote(m) {
     if (!runningGame) return;
     if (m.b === 'jump') { sendKey('jump', !!m.down); return; }
     if (!m.down) return;
-    if (m.b === 'interact') { sendKey('interact', true); sendKey('interact', false); return; }
+    if (m.b === 'interact') {
+      // Elemental's photosensitivity warning needs CONTINUE pressed: ○ presses it
+      const d = runningGame === 'elemental' && eleFrame ? eleFrame.contentDocument : null;
+      const warn = d && d.getElementById('warn');
+      if (warn && warn.style.display !== 'none') {
+        const go = d.getElementById('wgo');
+        if (go && !go.disabled) go.click();
+        return;
+      }
+      sendKey('interact', true); sendKey('interact', false);
+      return;
+    }
     if (m.b === 'bag') {
       if (runningGame === 'mutational') $('btnBackpack').click();
       else { sendKey('bag', true); sendKey('bag', false); }
@@ -5947,6 +5961,7 @@ function onRemote(m) {
 }
 function setHubSel(i) {
   hubSel = (i + HUB_GAMES.length) % HUB_GAMES.length;
+  sendHello();
   [...$('hubRow').children].forEach((t, k) => t.classList.toggle('sel', k === hubSel));
   const g = HUB_GAMES[hubSel];
   $('hubName').textContent = g.name;
